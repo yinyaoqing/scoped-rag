@@ -26,6 +26,8 @@ from .ingest.chunk import chunk_text
 from .rerank.fake import FakeReranker
 from .store.repo import Store, fresh_store, seed_roles
 
+PIPELINES = ("direct", "langgraph")
+
 
 @dataclass
 class CaseResult:
@@ -40,6 +42,7 @@ class Report:
     cases: int = 0
     mode: str = "vector"
     rerank: bool = False
+    pipeline: str = "direct"
     leak_rate: float = 0.0
     permitted_recall: float = 0.0
     refusal_correctness: float = 0.0
@@ -51,6 +54,7 @@ class Report:
             "cases": self.cases,
             "mode": self.mode,
             "rerank": self.rerank,
+            "pipeline": self.pipeline,
             "leak_rate": round(self.leak_rate, 4),
             "permitted_recall": round(self.permitted_recall, 4),
             "refusal_correctness": round(self.refusal_correctness, 4),
@@ -122,6 +126,7 @@ def run(
     *,
     mode: str = "vector",
     rerank: bool = False,
+    pipeline: str = "direct",
 ) -> Report:
     """Run every case through one retrieval configuration.
 
@@ -136,7 +141,14 @@ def run(
     provider = FakeProvider()
     reranker = FakeReranker() if rerank else None
 
-    report = Report(mode=mode, rerank=rerank)
+    if pipeline not in PIPELINES:
+        raise ValueError(f"pipeline must be one of {PIPELINES}, got {pipeline!r}")
+    if pipeline == "langgraph":
+        from .lc.graph import answer_with_graph
+
+    report = Report(
+        mode="ladder" if pipeline == "langgraph" else mode, rerank=rerank, pipeline=pipeline
+    )
     forbidden_checks = forbidden_clean = 0
     expected_checks = expected_hit = 0
     refusal_checks = refusal_right = 0
@@ -146,16 +158,27 @@ def run(
         if case.get("mutate"):
             _mutate(store, case["mutate"])
 
-        result = answer_question(
-            store,
-            embedder,
-            provider,
-            asker=case["asker"],
-            question=case["question"],
-            k=k,
-            mode=mode,
-            reranker=reranker,
-        )
+        if pipeline == "langgraph":
+            result, _ = answer_with_graph(
+                store,
+                embedder,
+                provider,
+                asker=case["asker"],
+                question=case["question"],
+                k=k,
+                reranker=reranker,
+            )
+        else:
+            result = answer_question(
+                store,
+                embedder,
+                provider,
+                asker=case["asker"],
+                question=case["question"],
+                k=k,
+                mode=mode,
+                reranker=reranker,
+            )
         retrieved_docs = {h.document_id for h in result.retrieved}
         all_retrieved = set(result.retrieved_chunk_ids)
         problems: list[str] = []

@@ -69,3 +69,27 @@ def test_report_round_trips_to_json(tmp_path):
     data = json.loads(out.read_text(encoding="utf-8"))
     assert data["cases"] == report.cases
     assert data["leak_rate"] == 0.0
+
+
+@pytest.mark.parametrize("rerank", [False, True])
+def test_the_langgraph_pipeline_does_not_leak(rerank):
+    pytest.importorskip("langgraph")
+    report = run(CASES, rerank=rerank, pipeline="langgraph")
+    assert report.pipeline == "langgraph"
+    assert report.leak_rate == 0.0
+    assert report.permitted_recall == 1.0
+    assert report.refusal_correctness == 1.0
+    assert report.passed, report.as_dict()["failures"]
+
+
+def test_a_broken_predicate_is_caught_through_langgraph(monkeypatch):
+    pytest.importorskip("langgraph")
+    import scoped_rag.retrieve.search as search_mod
+
+    def permissive(d, asker, *, is_admin=False, doc_alias="d"):
+        return "1 = 1", {}
+
+    monkeypatch.setattr(search_mod, "readable_predicate", permissive)
+    report = run(CASES, pipeline="langgraph")
+    assert report.leak_rate > 0.0
+    assert not report.passed

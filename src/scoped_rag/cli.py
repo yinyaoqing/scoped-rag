@@ -14,8 +14,8 @@ from pathlib import Path
 from .answer.generate import DEFAULT_MAX_DISTANCE, answer_question
 from .answer.providers import ClaudeProvider, FakeProvider, LlmProvider
 from .embed.fake import FakeEmbedder
+from .evaluate import PIPELINES, write_report
 from .evaluate import run as run_eval
-from .evaluate import write_report
 from .ingest.chunk import chunk_text
 from .ingest.parse import parse_many
 from .retrieve.search import MODES, TermIndexMissing
@@ -196,7 +196,7 @@ def cmd_ask(args) -> int:
 
 
 def cmd_eval(args) -> int:
-    report = run_eval(args.cases, mode=args.mode, rerank=args.rerank)
+    report = run_eval(args.cases, mode=args.mode, rerank=args.rerank, pipeline=args.pipeline)
     if args.report:
         write_report(report, args.report)
     print(json.dumps(report.as_dict(), ensure_ascii=False, indent=2))
@@ -291,6 +291,9 @@ def main(argv: list[str] | None = None) -> int:
     p_eval.add_argument("--report", default=None)
     p_eval.add_argument("--mode", choices=MODES, default="vector")
     p_eval.add_argument("--rerank", action="store_true", help="add the fake re-ranker")
+    p_eval.add_argument(
+        "--pipeline", choices=PIPELINES, default="direct", help="langgraph needs the extra"
+    )
     p_eval.set_defaults(func=cmd_eval)
 
     p_q = sub.add_parser("eval-quality", help="compare retrieval configurations on a labelled set")

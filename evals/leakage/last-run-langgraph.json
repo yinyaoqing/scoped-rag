@@ -1,0 +1,11 @@
+{
+  "cases": 22,
+  "mode": "ladder",
+  "rerank": true,
+  "pipeline": "langgraph",
+  "leak_rate": 0.0,
+  "permitted_recall": 1.0,
+  "refusal_correctness": 1.0,
+  "passed": true,
+  "failures": []
+}
