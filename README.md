@@ -55,6 +55,8 @@ uv run scoped-rag ask "經理級的年度調薪區間是多少" --as u:bob   --k
 uv run scoped-rag ask "經理級的年度調薪區間是多少" --as u:bob --mode hybrid
 uv run scoped-rag eval
 uv run scoped-rag eval --mode hybrid --rerank   # 同一組案例，換檢索設定
+uv sync --group dev --extra langchain
+uv run --extra langchain scoped-rag eval --pipeline langgraph --rerank   # 同一組案例，走 LangGraph
 uv run scoped-rag eval-quality --rerank fake    # 品質評測的管線（假模型，數字無意義）
 uv run scoped-rag serve                 # http://127.0.0.1:8000
 ```
@@ -86,6 +88,8 @@ src/scoped_rag/
   api/app.py + web/   最小 Web UI
   evaluate.py         越權檢索評測
   quality.py          檢索品質評測
+  lc/retriever.py     LangChain BaseRetriever 接口（身分在建構時綁定，optional extra）
+  lc/graph.py         LangGraph 狀態圖：檢索設定梯度升級，找不到就拒答
 ```
 
 ### 兩種後端，同一段 SQL
@@ -118,9 +122,11 @@ ACL 謂詞、join、排序與取 k 的 SQL 完全相同。這不是為了方便�
 ## 測試
 
 ```bash
-uv run pytest            # 65 個測試，全離線，不需 API key 也不需模型
+uv run pytest            # 85 個測試，全離線，不需 API key 也不需模型
 uv run ruff check .
 ```
+
+沒裝 langchain extra 時，LangChain／LangGraph 的測試會標為 skipped。
 
 同一套測試與兩個評測可以改指向 PostgreSQL 執行（每個 store 建立前會清空該資料庫，請用專門的測試庫）：
 
@@ -144,5 +150,7 @@ The claim is backed by a 22-case privilege-escalation eval: `leak_rate 0.0`, `pe
 Retrieval has three modes — vector, keyword (BM25) and their reciprocal-rank fusion — plus an optional local cross-encoder re-ranker. Each leg carries the access predicate in its own query, and BM25's corpus statistics are computed over the asker's readable set inside that query, so a hidden document cannot shift the scores of visible ones. On a 46-question synthetic set, hybrid + re-rank lifts hit@1 from 0.674 to 0.826 with zero leaks in every configuration; the limits of that measurement are written up in `docs/decisions/hybrid-and-rerank.md`.
 
 Storage supports PostgreSQL + pgvector in production and SQLite in tests, and the only differences are the vector type and the distance expression — the ACL predicate, joins, ordering and LIMIT are the same SQL on both, so the tests that prove no leakage cover the production backend too.
+
+The same retrieval is also exposed as a LangChain `BaseRetriever` and driven by a LangGraph loop that escalates from vector to hybrid to re-ranked retrieval before refusing. The asker is bound when the retriever is built, never taken from a call argument or a tool schema, and the 22-case eval runs through the graph with `leak_rate 0.0`. See `docs/decisions/langchain-adapter.md`.
 
 Stack: Python 3.12, FastAPI, pgvector, sentence-transformers (local embeddings, no API cost), Claude for generation with per-call cost accounting and a `--max-cost` budget.
