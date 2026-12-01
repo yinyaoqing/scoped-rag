@@ -53,20 +53,29 @@ def test_no_step_reaches_a_forbidden_document(store, embedder):
 
 
 def test_retrieved_is_the_union_of_every_step(store, embedder):
-    question = "育嬰假多久"
+    question = "zzqx"
     answer, trace = answer_with_graph(
         store, embedder, FakeProvider(),
-        asker="u:alice", question=question, k=10,
-        max_distance=0.0, reranker=FakeReranker(), min_rerank=2.0,
+        asker="u:alice", question=question, k=10, max_distance=0.0,
+        ladder=(("vector", False), ("keyword", False)),
     )
-    assert trace == ["vector", "hybrid", "hybrid+rerank"]
+    assert trace == ["vector", "keyword"]
     assert answer.refused
-    union: set[str] = set()
-    for mode, rr in (("vector", None), ("hybrid", None), ("hybrid", FakeReranker())):
-        hits = retrieve(
-            store, embedder, asker="u:alice", query=question, k=10, mode=mode, reranker=rr
-        )
-        union |= {h.chunk_id for h in hits}
+    assert answer.retrieved, "the vector step read rows; the later empty step must not erase them"
     ids = [h.chunk_id for h in answer.retrieved]
     assert len(ids) == len(set(ids)), "no duplicates"
-    assert set(ids) == union
+    vector_ids = {
+        h.chunk_id
+        for h in retrieve(store, embedder, asker="u:alice", query=question, k=10, mode="vector")
+    }
+    assert set(ids) == vector_ids
+    assert retrieve(store, embedder, asker="u:alice", query=question, k=10, mode="keyword") == []
+
+
+def test_retrieved_has_no_duplicates_across_overlapping_steps(store, embedder):
+    answer, _ = answer_with_graph(
+        store, embedder, FakeProvider(),
+        asker="u:alice", question="育嬰假多久", k=10, max_distance=0.0,
+    )
+    ids = [h.chunk_id for h in answer.retrieved]
+    assert ids and len(ids) == len(set(ids))

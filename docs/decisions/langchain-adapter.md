@@ -36,7 +36,7 @@ LangChain 的 retriever 最常見的用法，是透過 `create_retriever_tool` �
 - 22 個越權案例走 LangGraph 管線，有無重排兩種設定都是 `leak_rate 0.0`、`permitted_recall 1.0`、`refusal_correctness 1.0`（`tests/test_eval.py::test_the_langgraph_pipeline_does_not_leak` 兩種設定都跑；`evals/leakage/last-run-langgraph.json` 記錄的是重排開啟那一次）。
 - 把權限謂詞換成全放行，評測會失敗（`test_a_broken_predicate_is_caught_through_langgraph`），顯示這個評測在這條管線上仍然抓得到洩漏（在 vector 那一步就抓到）。
 - 每一步檢索到的片段都被檢查：`tests/test_lc_graph.py::test_retrieved_is_the_union_of_every_step` 鎖住 `Answer.retrieved` 是各步結果的聯集、沒有重複。
-- 全部 86 個測試離線通過（沒裝 extra 時 67 個通過、5 個 skipped）。
+- 全部 87 個測試離線通過（沒裝 extra 時 67 個通過、5 個 skipped）。
 
 ## 沒量到什麼
 
