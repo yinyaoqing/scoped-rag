@@ -27,16 +27,18 @@ LangChain 的 retriever 最常見的用法，是透過 `create_retriever_tool` �
 - README 列為「刻意不做」的查詢改寫（HyDE、multi-query）在這裡仍然不做；梯度上的每一步都是已經量過效果的設定。
 - 梯度是確定性的，越權評測可以照樣全離線、可重現地跑完整張圖。
 
+資料庫沒有關鍵字索引時，hybrid 那一步會拋 `TermIndexMissing`，不會悄悄拒答，符合本 repo「寧可明確失敗、不默默退回」的原則。
+
 `Answer.retrieved` 是每一輪檢索結果的聯集，所以評測檢查的是 agent 看過的**所有**片段，不只是最後一輪。
 
 ## 量到什麼
 
-- 22 個越權案例走 LangGraph 管線，有無重排兩種設定都是 `leak_rate 0.0`、`permitted_recall 1.0`、`refusal_correctness 1.0`（`evals/leakage/last-run-langgraph.json`）。
-- 把權限謂詞換成全放行，評測會失敗（`test_a_broken_predicate_is_caught_through_langgraph`），證明這個評測在這條管線上仍然有效。
-- 全部 85 個測試離線通過。
+- 22 個越權案例走 LangGraph 管線，有無重排兩種設定都是 `leak_rate 0.0`、`permitted_recall 1.0`、`refusal_correctness 1.0`（`tests/test_eval.py::test_the_langgraph_pipeline_does_not_leak` 兩種設定都跑；`evals/leakage/last-run-langgraph.json` 記錄的是重排開啟那一次）。
+- 把權限謂詞換成全放行，評測會失敗（`test_a_broken_predicate_is_caught_through_langgraph`），顯示這個評測在這條管線上仍然抓得到洩漏（在 vector 那一步就抓到）。
+- 每一步檢索到的片段都被檢查：`tests/test_lc_graph.py::test_retrieved_is_the_union_of_every_step` 鎖住 `Answer.retrieved` 是各步結果的聯集、沒有重複。
+- 全部 86 個測試離線通過（沒裝 extra 時 67 個通過、5 個 skipped）。
 
 ## 沒量到什麼
 
 - 接上真實 LLM 之後的 agent 行為與延遲。
 - 讓模型自己決定何時呼叫工具的 tool-calling agent；這裡的狀態圖是固定流程。
-- Semantic Kernel 沒有做。

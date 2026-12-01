@@ -123,3 +123,5 @@ def test_relevance_gate_switches_to_rerank_only_when_reranked():
     assert [h.chunk_id for h in gated] == ["b:0"]
     not_reranked = relevant(hits, max_distance=0.5, min_rerank=0.5, reranked=False)
     assert [h.chunk_id for h in not_reranked] == ["a:0"]
+    no_threshold = relevant(hits, max_distance=0.5, min_rerank=None, reranked=True)
+    assert [h.chunk_id for h in no_threshold] == ["a:0"], "no min_rerank falls back to distance"

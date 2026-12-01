@@ -6,6 +6,10 @@ then hybrid with the re-ranker -- because the measured gains in
 docs/decisions/hybrid-and-rerank.md come from exactly those settings, and because a
 deterministic ladder keeps the privilege-escalation eval reproducible and offline.
 
+A database without the keyword index raises `TermIndexMissing` at the hybrid step
+instead of refusing, consistent with the repo's "fail loudly, never silently fall
+back" rule.
+
 The asker enters once, in the initial state, and is only ever read from there. No
 node takes identity from model output.
 """

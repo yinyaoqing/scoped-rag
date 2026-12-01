@@ -69,8 +69,9 @@ def relevant(
     min_rerank: float | None = None,
     reranked: bool = False,
 ) -> list[Hit]:
-    """相關度門檻。預設以餘弦距離判斷；只有在結果經過重排（reranked）且給了
-    `min_rerank` 時，改用重排分數。交叉編碼器直接判斷「這段是否回答了問題」，比距離更貼近需求。"""
+    """The relevance gate. Cosine distance unless these hits were re-ranked and a
+    `min_rerank` is given: a cross-encoder judges "does this chunk answer the
+    question" more directly than a distance does."""
     if reranked and min_rerank is not None:
         return [h for h in hits if h.rerank is not None and h.rerank >= min_rerank]
     return [h for h in hits if h.distance <= max_distance]
@@ -83,8 +84,8 @@ def compose_answer(
     retrieved: list[Hit],
     near: list[Hit],
 ) -> Answer:
-    """只根據 `near` 生成答案，並把每個引用對回 `near` 驗證。`near` 為空就直接拒答，
-    不會拿最近的片段硬湊一個答案。"""
+    """Generate from `near` and check every citation against it. Empty `near` is a
+    refusal, never a guess assembled from whatever was nearest."""
     if not near:
         return Answer(REFUSAL, retrieved=retrieved, refused=True)
 
@@ -119,8 +120,8 @@ def answer_question(
     reranker: Reranker | None = None,
     min_rerank: float | None = None,
 ) -> Answer:
-    """`mode` 與 `reranker` 決定允許範圍內的片段如何排序；門檻由 `relevant()` 判斷。
-    重排門檻因模型而異，所以沒有預設值。"""
+    """`mode` and `reranker` choose how the permitted chunks are ranked; the gate is
+    `relevant()`. The re-rank threshold is model-specific, so it has no default."""
     retrieved = retrieve(
         store, embedder, asker=asker, query=question, k=k, mode=mode, reranker=reranker
     )

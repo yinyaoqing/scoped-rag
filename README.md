@@ -122,11 +122,11 @@ ACL 謂詞、join、排序與取 k 的 SQL 完全相同。這不是為了方便�
 ## 測試
 
 ```bash
-uv run pytest            # 85 個測試，全離線，不需 API key 也不需模型
+uv run --extra langchain pytest   # 86 個測試，全離線，不需 API key 也不需模型
 uv run ruff check .
 ```
 
-沒裝 langchain extra 時，LangChain／LangGraph 的測試會標為 skipped。
+沒裝 langchain extra 時，LangChain／LangGraph 的測試會標為 skipped（67 個通過、5 個 skipped）。
 
 同一套測試與兩個評測可以改指向 PostgreSQL 執行（每個 store 建立前會清空該資料庫，請用專門的測試庫）：
 

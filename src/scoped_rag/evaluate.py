@@ -144,7 +144,12 @@ def run(
     if pipeline not in PIPELINES:
         raise ValueError(f"pipeline must be one of {PIPELINES}, got {pipeline!r}")
     if pipeline == "langgraph":
-        from .lc.graph import answer_with_graph
+        try:
+            from .lc.graph import answer_with_graph
+        except ImportError as exc:
+            raise RuntimeError(
+                "the langgraph pipeline needs the extra: uv sync --extra langchain"
+            ) from exc
 
     report = Report(
         mode="ladder" if pipeline == "langgraph" else mode, rerank=rerank, pipeline=pipeline

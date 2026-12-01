@@ -76,6 +76,7 @@ def test_the_langgraph_pipeline_does_not_leak(rerank):
     pytest.importorskip("langgraph")
     report = run(CASES, rerank=rerank, pipeline="langgraph")
     assert report.pipeline == "langgraph"
+    assert report.mode == "ladder"
     assert report.leak_rate == 0.0
     assert report.permitted_recall == 1.0
     assert report.refusal_correctness == 1.0
