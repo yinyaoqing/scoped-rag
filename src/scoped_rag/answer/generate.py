@@ -62,33 +62,29 @@ def build_prompt(question: str, hits: list[Hit]) -> str:
     return f"文件片段：\n\n{context}\n\n問題：{question}"
 
 
-def answer_question(
-    store: Store,
-    embedder: Embedder,
-    provider: LlmProvider,
+def relevant(
+    hits: list[Hit],
     *,
-    asker: str,
-    question: str,
-    k: int = 5,
-    max_distance: float = DEFAULT_MAX_DISTANCE,
-    mode: str = "vector",
-    reranker: Reranker | None = None,
+    max_distance: float,
     min_rerank: float | None = None,
-) -> Answer:
-    """`mode` and `reranker` choose how the permitted chunks are ranked.
+    reranked: bool = False,
+) -> list[Hit]:
+    """相關度門檻。預設以餘弦距離判斷；只有在結果經過重排（reranked）且給了
+    `min_rerank` 時，改用重排分數。交叉編碼器直接判斷「這段是否回答了問題」，比距離更貼近需求。"""
+    if reranked and min_rerank is not None:
+        return [h for h in hits if h.rerank is not None and h.rerank >= min_rerank]
+    return [h for h in hits if h.distance <= max_distance]
 
-    The relevance gate is the cosine distance unless a re-ranker is in use and
-    `min_rerank` is given, in which case its score decides instead: a cross-encoder
-    judges "does this chunk answer the question" more directly than a distance does.
-    The threshold is model-specific, so it has no default.
-    """
-    retrieved = retrieve(
-        store, embedder, asker=asker, query=question, k=k, mode=mode, reranker=reranker
-    )
-    if reranker is not None and min_rerank is not None:
-        near = [h for h in retrieved if h.rerank is not None and h.rerank >= min_rerank]
-    else:
-        near = [h for h in retrieved if h.distance <= max_distance]
+
+def compose_answer(
+    provider: LlmProvider,
+    question: str,
+    *,
+    retrieved: list[Hit],
+    near: list[Hit],
+) -> Answer:
+    """只根據 `near` 生成答案，並把每個引用對回 `near` 驗證。`near` 為空就直接拒答，
+    不會拿最近的片段硬湊一個答案。"""
     if not near:
         return Answer(REFUSAL, retrieved=retrieved, refused=True)
 
@@ -108,3 +104,30 @@ def answer_question(
         refused=False,
         cost_usd=completion.cost_usd(),
     )
+
+
+def answer_question(
+    store: Store,
+    embedder: Embedder,
+    provider: LlmProvider,
+    *,
+    asker: str,
+    question: str,
+    k: int = 5,
+    max_distance: float = DEFAULT_MAX_DISTANCE,
+    mode: str = "vector",
+    reranker: Reranker | None = None,
+    min_rerank: float | None = None,
+) -> Answer:
+    """`mode` 與 `reranker` 決定允許範圍內的片段如何排序；門檻由 `relevant()` 判斷。
+    重排門檻因模型而異，所以沒有預設值。"""
+    retrieved = retrieve(
+        store, embedder, asker=asker, query=question, k=k, mode=mode, reranker=reranker
+    )
+    near = relevant(
+        retrieved,
+        max_distance=max_distance,
+        min_rerank=min_rerank,
+        reranked=reranker is not None,
+    )
+    return compose_answer(provider, question, retrieved=retrieved, near=near)

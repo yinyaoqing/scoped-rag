@@ -8,6 +8,7 @@ from scoped_rag.answer.generate import (
     CitationError,
     answer_question,
     build_prompt,
+    relevant,
 )
 from scoped_rag.answer.providers import Completion, FakeProvider
 from scoped_rag.embed.fake import FakeEmbedder
@@ -105,3 +106,20 @@ def test_answer_defaults_are_empty():
 def test_hit_is_hashable_enough_for_set_maths():
     h = Hit("c1", "d1", "t", "body", 0.1)
     assert {h} == {Hit("c1", "d1", "t", "body", 0.1)}
+
+
+def _hit(cid: str, distance: float, rerank: float | None = None) -> Hit:
+    return Hit(cid, cid.split(":")[0], "t", "x", distance, rerank=rerank)
+
+
+def test_relevance_gate_uses_distance_by_default():
+    hits = [_hit("a:0", 0.2, rerank=0.0), _hit("b:0", 0.9, rerank=0.9)]
+    assert [h.chunk_id for h in relevant(hits, max_distance=0.5)] == ["a:0"]
+
+
+def test_relevance_gate_switches_to_rerank_only_when_reranked():
+    hits = [_hit("a:0", 0.2, rerank=0.0), _hit("b:0", 0.9, rerank=0.9)]
+    gated = relevant(hits, max_distance=0.5, min_rerank=0.5, reranked=True)
+    assert [h.chunk_id for h in gated] == ["b:0"]
+    not_reranked = relevant(hits, max_distance=0.5, min_rerank=0.5, reranked=False)
+    assert [h.chunk_id for h in not_reranked] == ["a:0"]
